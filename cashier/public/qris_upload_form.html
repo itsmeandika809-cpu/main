@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="id">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>QRIS Upload Solution</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                    Roboto, sans-serif;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                min-height: 100vh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 20px;
+            }
+
+            .container {
+                background: white;
+                border-radius: 20px;
+                box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+                padding: 40px;
+                max-width: 500px;
+                width: 100%;
+            }
+
+            .header {
+                text-align: center;
+                margin-bottom: 30px;
+            }
+
+            .header h1 {
+                color: #333;
+                margin-bottom: 10px;
+                font-size: 28px;
+            }
+
+            .header p {
+                color: #666;
+                font-size: 14px;
+            }
+
+            .upload-area {
+                border: 2px dashed #ddd;
+                border-radius: 10px;
+                padding: 40px 20px;
+                text-align: center;
+                cursor: pointer;
+                transition: all 0.3s ease;
+                margin-bottom: 20px;
+            }
+
+            .upload-area:hover {
+                border-color: #667eea;
+                background: #f8f9ff;
+            }
+
+            .upload-area.dragover {
+                border-color: #667eea;
+                background: #f0f4ff;
+            }
+
+            .upload-icon {
+                font-size: 48px;
+                color: #667eea;
+                margin-bottom: 10px;
+            }
+
+            .upload-text {
+                color: #666;
+                margin-bottom: 10px;
+            }
+
+            .upload-hint {
+                color: #999;
+                font-size: 12px;
+            }
+
+            #fileInput {
+                display: none;
+            }
+
+            .file-info {
+                background: #f8f9ff;
+                border-radius: 10px;
+                padding: 15px;
+                margin-bottom: 20px;
+                display: none;
+            }
+
+            .file-info-item {
+                display: flex;
+                justify-content: space-between;
+                margin-bottom: 5px;
+                font-size: 14px;
+            }
+
+            .file-info-label {
+                color: #666;
+            }
+
+            .file-info-value {
+                color: #333;
+                font-weight: 500;
+            }
+
+            .progress-bar {
+                height: 4px;
+                background: #eee;
+                border-radius: 2px;
+                overflow: hidden;
+                margin-bottom: 20px;
+                display: none;
+            }
+
+            .progress-fill {
+                height: 100%;
+                background: linear-gradient(90deg, #667eea, #764ba2);
+                width: 0%;
+                transition: width 0.3s ease;
+            }
+
+            .btn {
+                background: linear-gradient(135deg, #667eea, #764ba2);
+                color: white;
+                border: none;
+                padding: 12px 30px;
+                border-radius: 25px;
+                font-size: 16px;
+                cursor: pointer;
+                transition: all 0.3s ease;
+                width: 100%;
+                margin-bottom: 10px;
+            }
+
+            .btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+            }
+
+            .btn:disabled {
+                opacity: 0.6;
+                cursor: not-allowed;
+                transform: none;
+            }
+
+            .btn-secondary {
+                background: #f8f9ff;
+                color: #667eea;
+                border: 1px solid #667eea;
+            }
+
+            .btn-secondary:hover {
+                background: #667eea;
+                color: white;
+            }
+
+            .result {
+                padding: 15px;
+                border-radius: 10px;
+                margin-bottom: 20px;
+                display: none;
+            }
+
+            .result.success {
+                background: #d4edda;
+                color: #155724;
+                border: 1px solid #c3e6cb;
+            }
+
+            .result.error {
+                background: #f8d7da;
+                color: #721c24;
+                border: 1px solid #f5c6cb;
+            }
+
+            .current-qris {
+                background: #f8f9ff;
+                border-radius: 10px;
+                padding: 20px;
+                margin-bottom: 20px;
+                text-align: center;
+            }
+
+            .current-qris h3 {
+                color: #333;
+                margin-bottom: 15px;
+                font-size: 16px;
+            }
+
+            .current-qris img {
+                max-width: 200px;
+                max-height: 200px;
+                border: 1px solid #ddd;
+                border-radius: 10px;
+            }
+
+            .no-qris {
+                color: #999;
+                font-style: italic;
+            }
+
+            .loading {
+                display: inline-block;
+                width: 20px;
+                height: 20px;
+                border: 3px solid rgba(255, 255, 255, 0.3);
+                border-radius: 50%;
+                border-top-color: #fff;
+                animation: spin 1s ease-in-out infinite;
+                margin-right: 10px;
+            }
+
+            @keyframes spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <h1>📱 QRIS Upload</h1>
+                <p>Upload gambar QRIS payment</p>
+            </div>
+
+            <div class="current-qris">
+                <h3>QRIS Saat Ini:</h3>
+                <div id="currentQrisContent">
+                    <p class="no-qris">Memuat...</p>
+                </div>
+            </div>
+
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📤</div>
+                <div class="upload-text">Klik atau drag file ke sini</div>
+                <div class="upload-hint">JPG, PNG, WebP (Maks. 2MB)</div>
+            </div>
+
+            <input
+                type="file"
+                id="fileInput"
+                accept="image/jpeg,image/png,image/jpg,image/webp"
+            />
+
+            <div class="file-info" id="fileInfo">
+                <div class="file-info-item">
+                    <span class="file-info-label">Nama File:</span>
+                    <span class="file-info-value" id="fileName">-</span>
+                </div>
+                <div class="file-info-item">
+                    <span class="file-info-label">Ukuran:</span>
+                    <span class="file-info-value" id="fileSize">-</span>
+                </div>
+                <div class="file-info-item">
+                    <span class="file-info-label">Tipe:</span>
+                    <span class="file-info-value" id="fileType">-</span>
+                </div>
+            </div>
+
+            <div class="progress-bar" id="progressBar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+
+            <div class="result" id="result"></div>
+
+            <button class="btn" id="uploadBtn" disabled>Upload QRIS</button>
+            <button
+                class="btn btn-secondary"
+                id="resetBtn"
+                style="display: none"
+            >
+                Upload Ulang
+            </button>
+
+            <div style="text-align: center; margin-top: 20px">
+                <a
+                    href="../admin/settings"
+                    style="
+                        color: #667eea;
+                        text-decoration: none;
+                        font-size: 14px;
+                    "
+                >
+                    ← Kembali ke Admin Settings
+                </a>
+            </div>
+        </div>
+
+        <script>
+            const uploadArea = document.getElementById("uploadArea");
+            const fileInput = document.getElementById("fileInput");
+            const fileInfo = document.getElementById("fileInfo");
+            const fileName = document.getElementById("fileName");
+            const fileSize = document.getElementById("fileSize");
+            const fileType = document.getElementById("fileType");
+            const uploadBtn = document.getElementById("uploadBtn");
+            const resetBtn = document.getElementById("resetBtn");
+            const result = document.getElementById("result");
+            const progressBar = document.getElementById("progressBar");
+            const progressFill = document.getElementById("progressFill");
+            const currentQrisContent =
+                document.getElementById("currentQrisContent");
+
+            let selectedFile = null;
+
+            // Load current QRIS
+            fetch("qris_upload_final.php")
+                .then((response) => response.json())
+                .then((data) => {
+                    if (data.success && data.data && data.data.url) {
+                        currentQrisContent.innerHTML = `<img src="${data.data.url}" alt="Current QRIS">`;
+                    } else {
+                        currentQrisContent.innerHTML =
+                            '<p class="no-qris">Belum ada QRIS</p>';
+                    }
+                })
+                .catch(() => {
+                    currentQrisContent.innerHTML =
+                        '<p class="no-qris">Gagal memuat QRIS</p>';
+                });
+
+            // Upload area click
+            uploadArea.addEventListener("click", () => {
+                fileInput.click();
+            });
+
+            // Drag and drop
+            uploadArea.addEventListener("dragover", (e) => {
+                e.preventDefault();
+                uploadArea.classList.add("dragover");
+            });
+
+            uploadArea.addEventListener("dragleave", () => {
+                uploadArea.classList.remove("dragover");
+            });
+
+            uploadArea.addEventListener("drop", (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove("dragover");
+
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    handleFileSelect(files[0]);
+                }
+            });
+
+            // File input change
+            fileInput.addEventListener("change", (e) => {
+                if (e.target.files.length > 0) {
+                    handleFileSelect(e.target.files[0]);
+                }
+            });
+
+            // Handle file selection
+            function handleFileSelect(file) {
+                // Validate file type
+                const allowedTypes = [
+                    "image/jpeg",
+                    "image/png",
+                    "image/jpg",
+                    "image/webp",
+                ];
+                if (!allowedTypes.includes(file.type)) {
+                    showResult(
+                        "error",
+                        "Tipe file tidak diizinkan. Pilih JPG, PNG, atau WebP."
+                    );
+                    return;
+                }
+
+                // Validate file size (2MB)
+                if (file.size > 2 * 1024 * 1024) {
+                    showResult("error", "File terlalu besar. Maksimal 2MB.");
+                    return;
+                }
+
+                selectedFile = file;
+
+                // Show file info
+                fileName.textContent = file.name;
+                fileSize.textContent = formatFileSize(file.size);
+                fileType.textContent = file.type;
+                fileInfo.style.display = "block";
+                uploadBtn.disabled = false;
+
+                // Hide previous result
+                result.style.display = "none";
+            }
+
+            // Format file size
+            function formatFileSize(bytes) {
+                if (bytes === 0) return "0 Bytes";
+                const k = 1024;
+                const sizes = ["Bytes", "KB", "MB"];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return (
+                    parseFloat((bytes / Math.pow(k, i)).toFixed(2)) +
+                    " " +
+                    sizes[i]
+                );
+            }
+
+            // Upload button click
+            uploadBtn.addEventListener("click", () => {
+                if (!selectedFile) return;
+
+                const formData = new FormData();
+                formData.append("qris_image", selectedFile);
+
+                // Show progress
+                progressBar.style.display = "block";
+                uploadBtn.disabled = true;
+                uploadBtn.innerHTML =
+                    '<span class="loading"></span> Mengupload...';
+
+                // Simulate progress
+                let progress = 0;
+                const progressInterval = setInterval(() => {
+                    progress += Math.random() * 30;
+                    if (progress > 90) progress = 90;
+                    progressFill.style.width = progress + "%";
+                }, 200);
+
+                // Upload file
+                fetch("qris_upload_final.php", {
+                    method: "POST",
+                    body: formData,
+                })
+                    .then((response) => response.json())
+                    .then((data) => {
+                        clearInterval(progressInterval);
+                        progressFill.style.width = "100%";
+
+                        setTimeout(() => {
+                            progressBar.style.display = "none";
+                            progressFill.style.width = "0%";
+
+                            if (data.success) {
+                                showResult("success", data.message);
+                                uploadBtn.style.display = "none";
+                                resetBtn.style.display = "block";
+
+                                // Update current QRIS
+                                currentQrisContent.innerHTML = `<img src="${data.data.url}" alt="New QRIS">`;
+
+                                // Reload page after 2 seconds
+                                setTimeout(() => {
+                                    window.location.reload();
+                                }, 2000);
+                            } else {
+                                showResult("error", data.message);
+                                uploadBtn.disabled = false;
+                                uploadBtn.innerHTML = "Upload QRIS";
+                            }
+                        }, 500);
+                    })
+                    .catch((error) => {
+                        clearInterval(progressInterval);
+                        progressBar.style.display = "none";
+                        progressFill.style.width = "0%";
+                        showResult(
+                            "error",
+                            "Terjadi kesalahan: " + error.message
+                        );
+                        uploadBtn.disabled = false;
+                        uploadBtn.innerHTML = "Upload QRIS";
+                    });
+            });
+
+            // Reset button click
+            resetBtn.addEventListener("click", () => {
+                window.location.reload();
+            });
+
+            // Show result
+            function showResult(type, message) {
+                result.className = "result " + type;
+                result.textContent = message;
+                result.style.display = "block";
+            }
+        </script>
+    </body>
+</html>
